@@ -1,0 +1,65 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: freshcart
+      POSTGRES_USER: freshcart
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in a local .env file}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U freshcart -d freshcart"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  migrate:
+    build:
+      context: .
+      target: migrate
+    restart: "no"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://freshcart:${POSTGRES_PASSWORD}@db:5432/freshcart?schema=public
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    build:
+      context: .
+      target: runtime
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://freshcart:${POSTGRES_PASSWORD}@db:5432/freshcart?schema=public
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in a local .env file}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      APP_BASE_URL: ${APP_BASE_URL:-}
+      DELIVERY_FEE_MINOR: ${DELIVERY_FEE_MINOR:-4000}
+      FREE_DELIVERY_THRESHOLD_MINOR: ${FREE_DELIVERY_THRESHOLD_MINOR:-49900}
+      TAX_RATE_BPS: ${TAX_RATE_BPS:-0}
+      PAYMENT_COD_ENABLED: ${PAYMENT_COD_ENABLED:-false}
+      PAYMENT_GATEWAY: ${PAYMENT_GATEWAY:-none}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      RAZORPAY_LIVE_ENABLED: ${RAZORPAY_LIVE_ENABLED:-false}
+      ONLINE_PAYMENT_RESERVATION_MINUTES: ${ONLINE_PAYMENT_RESERVATION_MINUTES:-30}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "3000:3000"
+
+volumes:
+  postgres_data:

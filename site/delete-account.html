@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="freshcart-api-base" content="https://YOUR_API_HOST/api/v1">
+  <title>Delete your FreshCart account</title>
+  <style>body{font:16px/1.6 system-ui,sans-serif;max-width:640px;margin:50px auto;padding:0 20px;color:#202820}h1{color:#1b5e20}label{display:block;margin:14px 0 5px}input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #aab6aa;border-radius:6px}button{margin-top:18px;background:#1b5e20;color:white;border:0;border-radius:6px;padding:12px 18px;font-weight:650}#message{margin-top:16px}small{color:#535f54}</style>
+</head>
+<body>
+  <h1>Delete your FreshCart account</h1>
+  <p>Enter the email address registered to your FreshCart account. We will send a one-time confirmation link to that address. The link expires after 60 minutes.</p>
+  <p>After confirmation, the account, saved addresses, cart and wishlist are deleted. Order records can be retained for legal, tax and accounting reasons, with personal delivery details removed where legally permitted.</p>
+  <form id="request-form">
+    <label for="email">Account email</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254">
+    <button type="submit">Email me a deletion link</button>
+  </form>
+  <section id="confirm-section" hidden>
+    <h2>Confirm account deletion</h2>
+    <p>This action is permanent. Confirm only if you requested deletion.</p>
+    <button id="confirm-button" type="button">Permanently delete account</button>
+  </section>
+  <p id="message" role="status"></p>
+  <small>Need help? Contact SUPPORT_EMAIL. Configure this contact address and the API host before publishing.</small>
+  <script>
+    const apiBase = document.querySelector('meta[name="freshcart-api-base"]').content.replace(/\/$/, '');
+    const message = document.getElementById('message');
+    const token = new URLSearchParams(location.search).get('token');
+    const requestForm = document.getElementById('request-form');
+    const confirmSection = document.getElementById('confirm-section');
+    if (token) { requestForm.hidden = true; confirmSection.hidden = false; }
+    requestForm.addEventListener('submit', async (event) => {
+      event.preventDefault(); message.textContent = 'Sending request…';
+      try {
+        const response = await fetch(`${apiBase}/auth/account-deletion/request`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({email: document.getElementById('email').value}) });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body?.error?.message || 'The request could not be sent.');
+        message.textContent = body.message;
+      } catch (error) { message.textContent = error.message || 'The request could not be sent. Contact support.'; }
+    });
+    document.getElementById('confirm-button').addEventListener('click', async () => {
+      message.textContent = 'Deleting your account…';
+      try {
+        const response = await fetch(`${apiBase}/auth/account-deletion/confirm`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({token}) });
+        if (!response.ok) { const body = await response.json(); throw new Error(body?.error?.message || 'The link is invalid or expired.'); }
+        confirmSection.hidden = true; history.replaceState({}, '', location.pathname); message.textContent = 'Your account and personal data have been deleted.';
+      } catch (error) { message.textContent = error.message || 'The request could not be completed. Contact support.'; }
+    });
+  </script>
+</body>
+</html>
